@@ -1,6 +1,41 @@
-# figma-make-app
+# Clarity - Mindful Cognitive Journaling & Reflection App
 
-React + Vite + Tailwind CSS project running inside Figma Make.
+**Clarity** is a full-stack mindful cognitive journaling web application designed to help users record daily thoughts, identify unhelpful thinking patterns (cognitive distortions), and build healthier self-reflection habits. Unlike plain note-taking apps, Clarity pairs a calm writing and voice-enabled workspace with automated cognitive pattern feedback, Socratic reflection prompts, visual growth analytics, and quick-access crisis support.
+
+
+## What It Does
+
+1. **Captures Thoughts Effortlessly:** Users can type freely or use built-in **Voice Typing** (Web Speech API) to dictate journal entries in real time.
+2. **Analyzes Thinking Patterns:** Each submitted entry is analyzed to generate a **Clarity Score (0–100)**, detect potential cognitive distortions (such as *Catastrophizing*, *Overthinking*, *Overgeneralization*, or *Balanced Perspective*), and produce a tailored **Socratic Reflection Prompt**.
+3. **Encourages Guided Self-Reflection:** Users can listen to prompts via **Text-to-Speech**, write and save follow-up reflection replies, and revisit past entries in a searchable history view.
+4. **Tracks Emotional & Cognitive Trends:** A **Growth Analytics** dashboard aggregates entries to display average clarity scores, recurring thought pattern frequencies, and chronological SVG trend charts.
+5. **Provides Accessible Crisis Support:** Users can customize emergency contact details in Settings, linked directly to an always-accessible **Emergency Support** modal.
+
+
+## Main Features
+
+- **Journal Workspace:** Distraction-free writing area with live **Voice-to-Text** dictation, instant clarity scoring, and **Read Aloud (Text-to-Speech)** support for Socratic prompts.
+- **Socratic History & Reflections:** Review past journal entries alongside detected distortions and save personal responses to reflection prompts.
+- **Growth Analytics Dashboard:** Interactive visual breakdown of total entries, average clarity score, cognitive pattern frequency bars, and chronological trend lines.
+- **Emergency Support Modal:** Customizable crisis helpline/text settings synced with a one-click Emergency Support modal.
+- **User Authentication & Profile Management:** Secure registration, login, JWT-based session handling, password encryption (`bcrypt`), and profile customization.
+
+
+## Technologies Used
+
+### Frontend
+- **React 19** & **React DOM 19** — Component-based UI architecture and state management (`AppContext`)
+- **Vite 8** — Fast frontend build tool and development server
+- **Tailwind CSS v4** (`@tailwindcss/vite`) — Utility-first styling and responsive design
+- **Lucide React** — Clean, minimalist iconography
+- **Web Speech API** (`SpeechRecognition` & `speechSynthesis`) — Voice-to-text dictation and text-to-speech playback
+
+### Backend & Database
+- **Node.js** & **Express.js** — RESTful API server
+- **MySQL** — Relational database for users, journal entries, distortions, and reflections
+- **Prisma ORM** — Type-safe database schema, migrations, and cascading relational queries
+- **JWT (`jsonwebtoken`) & `bcrypt`** — Authentication and secure password hashing
+
 
 ## Development Server
 
