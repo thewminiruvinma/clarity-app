@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useState, useRef, useEffect } from "react"
 import { Sparkles, CalendarDays, ArrowRight, BrainCircuit, Mic, MicOff, Volume2 } from "lucide-react"
 import { useApp } from "../context/AppContext"
 
@@ -7,6 +7,11 @@ export default function JournalView() {
   const [newEntryText, setNewEntryText] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isListening, setIsListening] = useState(false)
+  const [voiceError, setVoiceError] = useState("")
+
+  const recognitionRef = useRef(null)
+  const startTimeoutRef = useRef(null)
+  const baseTextRef = useRef("")
 
   // Retrieve user name from AppContext or fallback to localStorage
   const userName = user?.name || localStorage.getItem('userName') || 'Maya'
@@ -18,64 +23,131 @@ export default function JournalView() {
     ? Math.round(entries.reduce((acc, curr) => acc + (curr.clarityScore || 50), 0) / totalEntries)
     : 72
 
-  // 1. Improved Voice-to-Text Speech Recognition for Journal Input
+  // Clean up speech recognition if user leaves the page
+  useEffect(() => {
+    return () => {
+      if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop()
+        } catch (_) {}
+      }
+    }
+  }, [])
+
+  // 1. Voice-to-Text Speech Recognition with Toggle, Live Transcript & Browser Guard
   const handleVoiceInput = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    setVoiceError("")
+
+    // If already listening, stop cleanly
+    if (isListening && recognitionRef.current) {
+      if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+      try {
+        recognitionRef.current.stop()
+      } catch (_) {}
+      setIsListening(false)
+      return
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognition) {
-      alert("Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
-      return;
+      setVoiceError("Voice typing is not supported in this browser. Please use Google Chrome or Microsoft Edge.")
+      return
     }
 
     try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-US';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
+      const recognition = new SpeechRecognition()
+      recognition.lang = 'en-US'
+      recognition.continuous = true
+      recognition.interimResults = true
+      recognition.maxAlternatives = 1
+
+      baseTextRef.current = newEntryText.trim()
+      let didStart = false
+
+      // Turn button active immediately so user gets instant visual feedback
+      setIsListening(true)
+
+      // Guard against browsers like Opera GX that expose SpeechRecognition but hang silently
+      startTimeoutRef.current = setTimeout(() => {
+        if (!didStart) {
+          try {
+            recognition.abort()
+          } catch (_) {}
+          setIsListening(false)
+          setVoiceError("Voice service did not respond in this browser (e.g., Opera GX). Please test Voice Type in Google Chrome or Edge.")
+        }
+      }, 3000)
 
       recognition.onstart = () => {
-        setIsListening(true);
-        console.log("Microphone is active. Speak now...");
-      };
+        didStart = true
+        if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+        setIsListening(true)
+      }
 
       recognition.onresult = (event) => {
-        const speechToText = event.results[0][0].transcript;
-        console.log("Recognized text:", speechToText);
-        setNewEntryText((prev) => (prev ? prev + " " + speechToText : speechToText));
-        setIsListening(false);
-      };
+        let sessionTranscript = ""
+        for (let i = 0; i < event.results.length; i++) {
+          sessionTranscript += event.results[i][0].transcript
+        }
+        const prefix = baseTextRef.current ? baseTextRef.current + " " : ""
+        setNewEntryText(prefix + sessionTranscript.trim())
+      }
 
       recognition.onerror = (event) => {
-        console.error("Speech recognition error:", event.error);
-        alert("Microphone error: " + event.error);
-        setIsListening(false);
-      };
+        didStart = true
+        if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+        console.error("Speech recognition error:", event.error)
+        setIsListening(false)
+
+        if (event.error === 'not-allowed') {
+          setVoiceError("Microphone access was blocked. Allow microphone permission in your browser address bar.")
+        } else if (event.error === 'network') {
+          setVoiceError("Speech service network error. Ensure you are connected to the internet and using Chrome/Edge.")
+        } else if (event.error !== 'aborted') {
+          setVoiceError(`Voice error: ${event.error}`)
+        }
+      }
 
       recognition.onend = () => {
-        setIsListening(false);
-      };
+        if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+        setIsListening(false)
+        recognitionRef.current = null
+      }
 
-      recognition.start();
+      recognitionRef.current = recognition
+      recognition.start()
     } catch (err) {
-      console.error("Failed to start speech recognition:", err);
-      setIsListening(false);
+      if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current)
+      console.error("Failed to start speech recognition:", err)
+      setIsListening(false)
+      setVoiceError("Could not start voice typing. Try opening in Google Chrome or Microsoft Edge.")
     }
-  };
+  }
 
   // 2. Text-to-Speech to read out Socratic prompts aloud
   const speakText = (text) => {
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel(); // Stop any ongoing speech
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      window.speechSynthesis.speak(utterance);
+      window.speechSynthesis.cancel()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.lang = 'en-US'
+      window.speechSynthesis.speak(utterance)
     } else {
-      alert("Text-to-speech is not supported in this browser.");
+      alert("Text-to-speech is not supported in this browser.")
     }
-  };
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!newEntryText.trim() || isSubmitting) return
+
+    // Stop listening if user clicks submit while mic is still active
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop()
+      } catch (_) {}
+      setIsListening(false)
+    }
 
     setIsSubmitting(true)
     try {
@@ -166,13 +238,19 @@ export default function JournalView() {
                     ? "bg-red-500 text-white animate-pulse" 
                     : "bg-[#E8EAF4] text-primary hover:bg-[#d8def4]"
                 }`}
-                title="Click to speak your thoughts"
+                title={isListening ? "Click to stop listening" : "Click to speak your thoughts"}
               >
                 {isListening ? <MicOff size={14} /> : <Mic size={14} />}
-                {isListening ? "Listening..." : "Voice Type"}
+                {isListening ? "Stop Listening..." : "Voice Type"}
               </button>
             </div>
-            <p className="text-xs text-muted mb-4">Write freely or use voice typing. This space is yours.</p>
+            <p className="text-xs text-muted mb-3">Write freely or use voice typing. This space is yours.</p>
+
+            {voiceError && (
+              <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {voiceError}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit}>
               <textarea
