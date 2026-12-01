@@ -1,6 +1,6 @@
 import express from 'express';
 import { getEntries, createEntry, addReflectionResponse } from '../controllers/journalController.js';
-import { authenticateToken } from '../middleware/authMiddleware.js'; // මෙහි verifyToken වෙනුවට නැම්ඩ් ඉම්පෝට් එකක් ලෙස authenticateToken යොදා ඇත
+import { authenticateToken } from '../middleware/authMiddleware.js'; 
 
 const router = express.Router();
 
